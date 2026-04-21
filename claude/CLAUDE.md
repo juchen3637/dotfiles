@@ -83,6 +83,37 @@ When `.mcp.json` is present in the project, Serena MCP tools are available. Alwa
 
 Only fall back to `Read` on a full file when Serena tools are unavailable or insufficient.
 
+## Task Workflow (MANDATORY)
+
+Follow this sequence for every task:
+
+### 1. Project Init (if needed)
+If the project has no `CLAUDE.md` or no `.serena/memories/` directory, run `/project-init` first to initialize both before doing anything else.
+
+### 2. Plan
+Always run `/everything-claude-code:plan` before writing any code. This will:
+- Restate requirements and assess risks
+- Create a step-by-step implementation plan
+- If anything is unclear, ask the user for clarification before finalizing
+- Present the final plan and **wait for explicit user approval** (proceed / stop / modify)
+
+Do NOT write code until the user approves the plan.
+
+### 3. Implement with TDD
+After plan approval, use `/everything-claude-code:tdd` to implement:
+- Write tests first (RED)
+- Implement minimal code to pass (GREEN)
+- Refactor (IMPROVE)
+- Ensure 80%+ coverage
+
+### 4. Code Review
+After all plan tasks are complete, run `/everything-claude-code:code-review` to:
+- Review all changes for bugs, security, and code quality
+- Fix any issues found before presenting the final result
+
+### 5. Present Results
+Summarize what was done, link to the plan, and note any open items.
+
 ## Project Structure
 - Check for existing CLAUDE.md in project root before assuming conventions.
 - Per-project .mcp.json enables Serena MCP for semantic code navigation.
