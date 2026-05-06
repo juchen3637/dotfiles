@@ -68,7 +68,24 @@ header "Shell"
 symlink "$DOTFILES/shell/.zshrc"   "$HOME/.zshrc"
 symlink "$DOTFILES/shell/.p10k.zsh" "$HOME/.p10k.zsh"
 
-# ── 3. Required tools ─────────────────────────────────────────────────────────
+# ── 3. WezTerm ────────────────────────────────────────────────────────────────
+header "WezTerm"
+mkdir -p "$HOME/.config/wezterm"
+symlink "$DOTFILES/wezterm/wezterm.lua" "$HOME/.config/wezterm/wezterm.lua"
+
+# On WSL, also drop a copy on the Windows side so the host WezTerm picks it up.
+# Symlinks from WSL → /mnt/c are unreliable, so we copy.
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  WIN_USER="$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r\n')"
+  if [ -n "$WIN_USER" ] && [ -d "/mnt/c/Users/$WIN_USER" ]; then
+    cp "$DOTFILES/wezterm/wezterm.lua" "/mnt/c/Users/$WIN_USER/.wezterm.lua"
+    ok "wezterm.lua copied to C:\\Users\\$WIN_USER\\.wezterm.lua"
+  else
+    info "WSL detected but could not resolve Windows user — copy wezterm/wezterm.lua to %USERPROFILE%\\.wezterm.lua manually"
+  fi
+fi
+
+# ── 4. Required tools ─────────────────────────────────────────────────────────
 header "Tools"
 
 OS="$(uname -s)"
@@ -93,7 +110,7 @@ else
   check_tool "gh"    "https://github.com/cli/cli/blob/trunk/docs/install_linux.md"
 fi
 
-# ── 4. Claude Code plugins ───────────────────────────────────────────────────
+# ── 5. Claude Code plugins ───────────────────────────────────────────────────
 header "Claude Code plugins"
 if command -v claude &>/dev/null; then
   # Official plugins
@@ -123,7 +140,7 @@ else
   info "Claude Code not found — skipping plugin install"
 fi
 
-# ── 5. Next steps ─────────────────────────────────────────────────────────────
+# ── 6. Next steps ─────────────────────────────────────────────────────────────
 header "Next steps"
 info "Restart your terminal, then open Claude Code and run:"
 echo -e "\n    ${BOLD}/machine-setup${RESET}    — interactive guided setup\n"
