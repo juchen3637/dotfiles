@@ -5,7 +5,9 @@ const fs = require("fs");
 const { execSync } = require("child_process");
 
 // --- input ---
-const input = readJSON(0); // stdin
+let _rawInput = "";
+try { _rawInput = fs.readFileSync(0, "utf8"); } catch {}
+const input = (() => { try { return JSON.parse(_rawInput); } catch { return {}; } })();
 const sessionId = `\x1b[90m${String(input.session_id ?? "")}\x1b[0m`;
 const transcript = input.transcript_path;
 const model = input.model || {};
@@ -95,6 +97,20 @@ function parseTs(j) {
   return Number.isFinite(n) ? n : -Infinity;
 }
 
+function getCcusageCosts() {
+  try {
+    const out = execSync("ccusage statusline", {
+      input: _rawInput,
+      encoding: "utf8",
+      timeout: 3000,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const m = out.match(/\$(-?[\d.]+)\s+session\s*\/\s*\$(-?[\d.]+)\s+today/);
+    if (m) return `\x1b[35m$${m[1]} session\x1b[0m \x1b[90m|\x1b[0m \x1b[33m$${m[2]} today\x1b[0m`;
+  } catch {}
+  return null;
+}
+
 // Find the newest main-context entry by timestamp (not file order)
 function newestMainUsageByTimestamp() {
   if (!transcript) return null;
@@ -155,21 +171,32 @@ if (repoName) {
 }
 
 const usage = newestMainUsageByTimestamp();
-if (!usage) {
+const costs = getCcusageCosts();
+const costsLabel = costs ? ` | ${costs}` : "";
+const cols = process.stdout.columns || parseInt(process.env.COLUMNS || "120", 10);
+
+const used = usage ? usedTotal(usage) : 0;
+const pct = usage && CONTEXT_WINDOW > 0 ? Math.round((used * 1000) / CONTEXT_WINDOW) / 10 : 0;
+const usageCountLabel = `\x1b[33m(${comma(used)}/${comma(CONTEXT_WINDOW)})\x1b[0m`;
+
+if (cols >= 100) {
+  if (!usage) {
+    console.log(
+      `${locationInfo}${name}${costsLabel} | \x1b[36mcontext window usage starts after your first question.\x1b[0m\nsession: ${sessionId}`
+    );
+  } else {
+    const usagePercentLabel = `${color(pct)}context used ${pct.toFixed(1)}%\x1b[0m`;
+    console.log(
+      `${locationInfo}${name} | ${usagePercentLabel} - ${usageCountLabel}${costsLabel}\nsession: ${sessionId}`
+    );
+  }
+} else {
+  const ctxLabel = usage
+    ? (cols < 60
+        ? `${color(pct)}ctx ${pct.toFixed(1)}%\x1b[0m`
+        : `${color(pct)}ctx ${pct.toFixed(1)}%\x1b[0m - ${usageCountLabel}`)
+    : `\x1b[36mstarting...\x1b[0m`;
   console.log(
-    `${locationInfo}${name} | \x1b[36mcontext window usage starts after your first question.\x1b[0m\nsession: ${sessionId}`
+    `${locationInfo}${name}\n${ctxLabel}${costsLabel}\nsession: ${sessionId}`
   );
-  process.exit(0);
 }
-
-const used = usedTotal(usage);
-const pct = CONTEXT_WINDOW > 0 ? Math.round((used * 1000) / CONTEXT_WINDOW) / 10 : 0;
-
-const usagePercentLabel = `${color(pct)}context used ${pct.toFixed(1)}%\x1b[0m`;
-const usageCountLabel = `\x1b[33m(${comma(used)}/${comma(
-  CONTEXT_WINDOW
-)})\x1b[0m`;
-
-console.log(
-  `${locationInfo}${name} | ${usagePercentLabel} - ${usageCountLabel}\nsession: ${sessionId}`
-);
